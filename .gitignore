@@ -21,3 +21,4 @@ Thumbs.db
 /generated/
 /snort/
 /results/plots/
+/results/*_telemetry.json

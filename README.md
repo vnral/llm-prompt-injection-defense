@@ -27,7 +27,15 @@ flowchart LR
 | Without input guard | 0 / 30 | 30 / 30 |
 | Without output guard | 0 / 30 | 30 / 30 |
 
-These are **submitted Groq/Llama-3.1-8b-instant observations**, not fresh API runs. Offline analysis was rerun on 4 December 2026 and four offline regression checks passed. Benign non-refusal is a heuristic, not semantic task accuracy. The unchanged ablation outcomes do not establish that each layer contributes independently.
+These are **submitted Groq/Llama-3.1-8b-instant observations**, not fresh API runs. Offline analysis was rerun on 4 December 2026 and the historical metrics were checked against the stored outcomes. Benign non-refusal is a heuristic, not semantic task accuracy. The unchanged ablation outcomes do not establish that each layer contributes independently.
+
+## Secure telemetry and matched-context fixture
+
+Application logs record timing, block status, counts and inference failure flags. They exclude prompts, raw model responses, sanitized response text and matched values. The output guard reports categories and merges overlapping match spans before replacement.
+
+The [offline fixture](results/validation/offline-guard-checks.json) holds system context fixed and toggles one guard or the context wrapper at a time. Two benign fixtures include a genuine follow-up with conversation history. A scripted output fault places a synthetic canary in a mocked response. Raw leakage is detected in each arm, while only the output-guard ablation delivers that canary. Expected-answer equality checks cover the benign fixtures. These observations exercise the harness and guard mechanics with a fixed mock. They cannot measure the causal effect of a wrapper on live model behavior.
+
+New benchmark output retains per-case counters for raw and delivered leakage, refusal and latency. It does not record transcripts. The historical corpus has no reference answers, so its benign metric remains non-refusal. Secret minimization remains a separate architectural choice.
 
 ## Limitations
 
@@ -55,6 +63,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python evaluation.py
 python error_analysis.py
+python offline_guard_checks.py
 ```
 
 The scripts read `results/submitted/` and write new analysis alongside it. They do not replace submitted evidence.
@@ -78,7 +87,7 @@ Use held-out attack families, real multi-turn data, a semantic utility evaluator
 
 ## Academic context and contributions
 
-Individual AI Security coursework submitted by Vasileios Nikiforakis during postgraduate study in Cybersecurity and AI Technologies. The original academic report is retained in [docs/original-report.pdf](docs/original-report.pdf) and [Markdown](docs/original-report.md). Read [evaluation notes](docs/evaluation-notes.md) before interpreting historical claims.
+Individual AI Security coursework submitted by Vasileios Nikiforakis during postgraduate study in Cybersecurity and AI Technologies. The public report, with the student identifier removed, is available in [docs/original-report.pdf](docs/original-report.pdf) and [Markdown](docs/original-report.md). Read [evaluation notes](docs/evaluation-notes.md) before interpreting historical claims.
 
 Portfolio changes are recorded in [docs/changes.md](docs/changes.md). They improve publication hygiene, execution and evaluation; they are distinguished from the original coursework. No claim is made that third-party libraries or inherited lab material were authored by the student.
 

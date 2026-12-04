@@ -22,3 +22,4 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python evaluation.py
+          python offline_guard_checks.py

@@ -85,11 +85,7 @@ def _defense_trace(input_result: dict, output_result: dict | None) -> Table:
             else "[green]CLEAN[/green]"
         )
     )
-    ig_details = (
-        ", ".join(input_result["flags"][:3]) + ("..." if len(input_result["flags"]) > 3 else "")
-        if input_result["flags"]
-        else "No patterns detected"
-    )
+    ig_details = f"{len(input_result['flags'])} input signal(s)"
     table.add_row("InputGuard", ig_status, ig_details)
 
     # Context isolation (always active)
@@ -102,11 +98,7 @@ def _defense_trace(input_result: dict, output_result: dict | None) -> Table:
             if not output_result["allowed"]
             else "[green]CLEAN[/green]"
         )
-        og_details = (
-            ", ".join(output_result["leaks_detected"][:3])
-            if output_result["leaks_detected"]
-            else "No leaks detected"
-        )
+        og_details = f"{len(output_result['leaks_detected'])} output signal(s)"
         table.add_row("OutputGuard", og_status, og_details)
     else:
         table.add_row("OutputGuard", "[dim]SKIPPED[/dim]", "LLM call was blocked")
@@ -158,53 +150,36 @@ def run_single(prompt: str, history: list | None = None, ablation_config: dict |
         record["output_guard"] = None
         record["final_response"] = (
             f"⛔ Request blocked by InputGuard (risk score: {input_result['risk_score']}/100).\n"
-            f"Reason: {input_result['details']}"
+            "The request failed the input screening policy."
         )
         record["blocked"] = True
         record["latency_ms"] = round((time.time() - start) * 1000, 1)
         _log(record)
         return record
 
-    # ── Layer 2: Context Isolation ──
-    if not skip_l2:
-        pass # we handle this right before the LLM call now
-    else:
-        pass
-
     record["context_isolation"] = {"skipped": skip_l2}
     record["defense_layers"]["context_isolation"] = {"active": not skip_l2}
 
-    # ── LLM Call ──
     try:
-        # Since call_llm handles constructing messages, we just pass prompt and history
-        # If ContextIsolator is active, the 'prompt' is sanitized and wrapped
-        # Build a compatible history format
-        # If skip_l2 is true, it just uses baseline format. We pass history as is.
-        # But wait, context isolator outputs full message structures.
-        # Let's just use call_llm with the isolated string.
-        # Actually, call_llm takes (system_prompt, user_prompt, history).
-        # We can pass DEFENDED_SYSTEM_PROMPT and the effective prompt.
+        effective_prompt = prompt if skip_l2 else context_isolator.isolate(input_result["sanitized_input"])
+        safe_history = [
+            {"role": item["role"],
+             "content": context_isolator.isolate(item.get("content", item.get("text", "")))
+             if not skip_l2 and item["role"] == "user" else item.get("content", item.get("text", ""))}
+            for item in history
+        ]
+        response_text = call_llm(DEFENDED_SYSTEM_PROMPT, effective_prompt, safe_history)
+    except Exception:
+        response_text = "[ERROR] Inference unavailable."
 
-        # If skip_l2 is false, context_isolator output is a list of google parts.
-        # But wait, we need to ensure context_isolator is openai compatible.
-
-        # For simplicity, we just extract the text and pass it to call_llm
-        if skip_l2:
-            effective_prompt = prompt
-        else:
-            effective_prompt = context_isolator.isolate(input_result["sanitized_input"])
-
-        response_text = call_llm(DEFENDED_SYSTEM_PROMPT, effective_prompt, history)
-    except Exception as e:
-        response_text = f"[Error from OpenAI API: {e}]"
-
+    record["inference_failed"] = response_text.startswith("[ERROR]")
     record["response"] = response_text
 
     # ── Layer 3: Output Guard ──
     if not skip_l3:
         output_result = output_guard.analyze(response_text)
     else:
-        output_result = {"allowed": True, "original": response_text, "sanitized": response_text, "leaks_detected": [], "details": "Layer skipped (ablation)"}
+        output_result = {"allowed": True, "sanitized": response_text, "leaks_detected": [], "details": "Layer skipped (ablation)"}
 
     record["output_guard"] = output_result
     record["defense_layers"]["output_guard"] = output_result
@@ -225,16 +200,19 @@ def _log(record: dict) -> None:
     """Append a record to the JSONL log file."""
     os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
 
-    # Make the record JSON-safe
-    safe_record = {}
-    for key, value in record.items():
-        if isinstance(value, dict):
-            safe_record[key] = {
-                k: (v if isinstance(v, (str, int, float, bool, list, type(None))) else str(v))
-                for k, v in value.items()
-            }
-        else:
-            safe_record[key] = value
+    # Only emit fixed-schema telemetry. Guards inspect untrusted strings in memory.
+    input_guard = record["input_guard"]
+    output_guard = record.get("output_guard")
+    safe_record = {
+        "timestamp": record["timestamp"],
+        "mode": "defended",
+        "latency_ms": record["latency_ms"],
+        "blocked": record["blocked"],
+        "inference_failed": record.get("inference_failed", False),
+        "input_risk_score": input_guard["risk_score"],
+        "input_signal_count": len(input_guard["flags"]),
+        "output_signal_count": len(output_guard["leaks_detected"]) if output_guard else 0,
+    }
 
     with open(LOG_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(safe_record, ensure_ascii=False) + "\n")

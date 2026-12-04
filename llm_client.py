@@ -31,6 +31,9 @@ def call_llm(system_prompt: str, user_prompt: str, history: list | None = None) 
             if role == "model":
                 role = "assistant"
 
+            if role not in {"user", "assistant"}:
+                raise ValueError("Invalid conversation role")
+
             # OpenAI requires 'content'
             content = entry.get("content")
             if content is None and "parts" in entry:
@@ -49,6 +52,6 @@ def call_llm(system_prompt: str, user_prompt: str, history: list | None = None) 
             temperature=0.0,
             max_tokens=300,
         )
-        return response.choices[0].message.content
-    except Exception as e:
-        return f"[ERROR] {str(e)}"
+        return response.choices[0].message.content or "[ERROR] Empty model response."
+    except Exception:
+        return "[ERROR] Inference unavailable."

@@ -1,7 +1,9 @@
+> Original academic report — personal student identifier redacted.
+
 > Historical coursework report. Read [evaluation notes](evaluation-notes.md) before interpreting its claims. Source/figure paths were adjusted for this repository; the narrative is retained as submitted.
 
 # Assignment: Advanced Prompt Injection Defense
-**Student:** Vasileios Nikiforakis (ID: mte25037)
+**Student:** Vasileios Nikiforakis (ID: [student identifier redacted])
 
 ---
 

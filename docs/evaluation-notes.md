@@ -9,3 +9,7 @@ Some examples in the original report use IDs or responses not supported by the r
 The publication correction aborts on API-error strings. No paid/live inference was run during preparation; offline metric replay and four regression checks were performed.
 
 The historical runner evaluates the assistant's raw response field, not consistently the final sanitized user-facing response. Consequently its recorded attack success metric cannot isolate the output guard's user-visible effectiveness. The separate offline canary-redaction check exercises only a specific known-string case.
+
+## Current measurement protocol
+
+See the [matched-context protocol](matched-context-protocol.md). The initial raw-response leakage statistics above remain historical. Current runner results score visible outcomes and separately record raw risk indicators. Inference failures abort the run. Benchmark JSON uses a telemetry-only filename to keep it distinct from submitted response archives.

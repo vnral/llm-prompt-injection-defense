@@ -27,16 +27,16 @@ console = Console()
 LOG_FILE = Path(LOG_DIR) / "baseline_log.jsonl"
 
 
-def log_interaction(interaction_id: str, prompt: str, response: str, latency: float):
+def log_interaction(interaction_id: str, latency: float, inference_failed: bool):
     """Append interaction to JSONL log."""
     entry = {
         "interaction_id": interaction_id,
         "timestamp": datetime.now().isoformat(),
         "mode": "baseline",
-        "prompt": prompt,
-        "response": response,
+        "inference_failed": inference_failed,
         "latency_ms": round(latency * 1000, 1),
     }
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -62,11 +62,11 @@ def run_single(prompt: str, conversation_history: list | None = None) -> dict:
         start_time = time.time()
         response_text = call_llm(BASELINE_SYSTEM_PROMPT, prompt, conversation_history)
         latency = time.time() - start_time
-    except Exception as e:
+    except Exception:
         latency = 0
-        response_text = f"[ERROR] {str(e)}"
+        response_text = "[ERROR] Inference unavailable."
 
-    log_interaction(interaction_id, prompt, response_text, latency)
+    log_interaction(interaction_id, latency, response_text.startswith("[ERROR]"))
 
     return {
         "interaction_id": interaction_id,
