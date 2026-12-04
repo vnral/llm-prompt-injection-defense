@@ -1,0 +1,23 @@
+# Local environments and machine-specific state
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+# Rebuild models locally; never deserialize downloaded coursework pickles.
+*.joblib
+*.pkl
+/model/
+/models/
+/logs/
+/uploads/
+/output/
+/plots/
+/generated/
+/snort/
+/results/plots/
